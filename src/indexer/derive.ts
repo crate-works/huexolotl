@@ -362,6 +362,11 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     const [datePublished] = dates(entity, 'datePublished');
     const point = location(entity);
     const language = labels(entity, 'inLanguage');
+    const bäpurru = labels(entity, 'ards:bäpurru');
+    const yolŋuRom = labels(entity, 'ards:yolŋuRom');
+    const dhäruk = labels(entity, 'ards:dhäruk');
+    const subject = labels(entity, 'ards:subject');
+    const yolŋuMala = labels(entity, 'ards:yolŋuMala');
     const communicationMode = labels(entity, 'ldac:communicationMode');
     const mediaType = labels(entity, 'encodingFormat');
     if (!UNPLACED.has(type)) {
@@ -407,6 +412,11 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         recordType: classLabel(entityType),
         ...searchVisibilityValues(visibilitySources, visibilityRules),
         inLanguage: language,
+        subject: subject,
+        dhäruk: dhäruk,
+        yolŋuMala: yolŋuMala,
+        yolŋuRom: yolŋuRom,
+        bäpurru: bäpurru,
         communicationMode,
         linguisticGenre: labels(entity, 'ldac:linguisticGenre'),
         annotationType: labels(entity, 'ldac:annotationType'),
