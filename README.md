@@ -46,7 +46,7 @@ the design.
 
 ## Getting started
 
-You need Node.js 26 (26.13 or later), [pnpm](https://pnpm.io/) and Docker.
+You need Node.js 26 (26.15 or later), [pnpm](https://pnpm.io/) and Docker.
 
 ```sh
 cp .env.example .env          # OPEN_LICENSES, which is required, and local sign-in
