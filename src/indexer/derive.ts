@@ -157,20 +157,23 @@ function entityValue(crateId: string, id: string, name: string | undefined, name
   return fitted(name ? { value: name, label: name } : { value: entityId(crateId, id), label: namelessLabel });
 }
 
+/** The label of a nameless vocabulary term: its IRI's fragment, or its id if that has none or is crate-local */
+const namelessTermLabel = (id: string) => (isAbsoluteIri(id) && id.slice(id.indexOf('#') + 1)) || id;
+
 /** A facet value: a linked entity's (see `entityValue`), or a literal itself, labelled the same */
-function labelledValue(crateId: string, value: unknown): LabelledValue | undefined {
+function labelledValue(crateId: string, value: unknown, namelessLabel?: (id: string) => string): LabelledValue | undefined {
   const id = linkId(value);
   if (typeof id === 'string') {
-    return entityValue(crateId, id, nameOf(value));
+    return entityValue(crateId, id, nameOf(value), namelessLabel?.(id));
   }
   const literal = labelOf(value);
   return literal ? fitted({ value: literal, label: literal }) : undefined;
 }
 
-const labelled = (crateId: string, entity: Entity, property: string) => {
+const labelled = (crateId: string, entity: Entity, property: string, namelessLabel?: (id: string) => string) => {
   const found = new Map<string, LabelledValue>();
   for (const value of (entity[property] ?? []) as unknown[]) {
-    const labelledAs = labelledValue(crateId, value);
+    const labelledAs = labelledValue(crateId, value, namelessLabel);
     if (labelledAs && !found.has(labelledAs.value)) {
       found.set(labelledAs.value, labelledAs);
     }
@@ -524,7 +527,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     const [dateCreated] = dates(entity, 'dateCreated').sort();
     const point = location(entity);
     const language = labelled(crateId, entity, 'inLanguage');
-    const communicationMode = labelled(crateId, entity, 'ldac:communicationMode');
+    const communicationMode = labelled(crateId, entity, 'ldac:communicationMode', namelessTermLabel);
     const mimeTypes = mimeTypesOf(entity);
     if (!UNPLACED.has(type)) {
       // Oni shows the languages, and filters the Communication Mode facet on the modes
@@ -568,8 +571,8 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         recordType: classLabel(entityType),
         inLanguage: language,
         communicationMode,
-        linguisticGenre: labelled(crateId, entity, 'ldac:linguisticGenre'),
-        annotationType: labelled(crateId, entity, 'ldac:annotationType'),
+        linguisticGenre: labelled(crateId, entity, 'ldac:linguisticGenre', namelessTermLabel),
+        annotationType: labelled(crateId, entity, 'ldac:annotationType', namelessTermLabel),
         encodingFormat: mimeTypes,
         ...(rootValue && { rootCollection: rootValue }),
         ...(subCollection && { subCollection }),
