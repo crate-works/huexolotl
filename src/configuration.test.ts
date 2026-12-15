@@ -93,8 +93,8 @@ describe('loadConfig', () => {
       {
         client_id: 'downloader',
         client_secret: 'downloader',
-        redirect_uris: ['http://localhost:7000/api/auth/callback'],
-        post_logout_redirect_uris: ['http://localhost:7000/'],
+        redirect_uris: ['http://downloader.localhost:7000/api/auth/callback'],
+        post_logout_redirect_uris: ['http://downloader.localhost:7000/'],
       },
     ]);
     expect(config.adminUsers).toEqual(['admin']);

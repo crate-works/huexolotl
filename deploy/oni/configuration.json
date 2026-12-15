@@ -339,8 +339,10 @@
       },
       "zoom": 8
     },
+    "downloader": {
+      "url": "https://downloader.{{env `DOMAIN`}}/"
+    },
     "features": {
-      "hasZipDownload": true,
       "hasAnnouncements": false
     },
     "presentation": {
