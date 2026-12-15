@@ -944,6 +944,61 @@ describe('derivation', () => {
       expect([document.inLanguage, document.encodingFormat]).toEqual([[unlabelled('English')], ['text/plain']]);
     });
 
+    it('describes an entity by the name of a linked description, or its id if nameless', async () => {
+      const built = textFile({ description: ['Recorded at dawn', { '@id': '#abstract' }, { '@id': '#nameless' }] }, [
+        thing('#abstract', 'CreativeWork', undefined, { name: 'Abstract' }),
+        thing('#nameless', 'CreativeWork'),
+      ]);
+
+      expect((await fileIn(built)).document.description).toEqual(['Recorded at dawn', 'Abstract', '#nameless']);
+    });
+
+    describe('file formats', () => {
+      const PRONOM_CSV = 'https://www.nationalarchives.gov.uk/PRONOM/x-fmt/18';
+      const PRONOM_WAV = 'https://www.nationalarchives.gov.uk/PRONOM/fmt/141';
+      const pronomLinks = [thing(PRONOM_CSV, 'WebPage'), thing(PRONOM_WAV, 'WebPage', undefined, { name: 'Waveform Audio' })];
+
+      it.each([
+        ['an unnamed PRONOM link', [{ '@id': PRONOM_CSV }, 'text/csv'], ['text/csv']],
+        ['a named PRONOM link', ['audio/wav', { '@id': PRONOM_WAV }], ['audio/wav']],
+        ['a PRONOM URL as plain text', [PRONOM_CSV, 'text/csv'], ['text/csv']],
+        ['PRONOM identifiers as plain text', ['fmt/141', 'x-fmt/18', 'audio/wav'], ['audio/wav']],
+        ['a second MIME type', ['application/vnd.ms-excel', 'text/csv; charset=utf-8'], ['application/vnd.ms-excel', 'text/csv; charset=utf-8']],
+      ])('keeps only the MIME types of a file with %s', async (_, encodingFormat, mimeTypes) => {
+        const built = textFile({ encodingFormat }, pronomLinks);
+
+        const { document, file } = await fileIn(built);
+
+        expect(document.encodingFormat).toEqual(mimeTypes);
+        expect(file?.mediaType).toBe(mimeTypes[0]);
+        expect((await aggregates(built))[ROOT]).toMatchObject({ mediaType: mimeTypes });
+      });
+
+      it('gives a file with no MIME type no format, and the media type application/octet-stream', async () => {
+        const built = textFile({ encodingFormat: [PRONOM_CSV, { '@id': PRONOM_WAV }] }, pronomLinks);
+
+        const { document, file } = await fileIn(built);
+
+        expect(document.encodingFormat).toEqual([]);
+        expect(file?.mediaType).toBe('application/octet-stream');
+        expect((await aggregates(built))[ROOT]).toMatchObject({ files: 1, mediaType: [] });
+      });
+
+      it('still marks the text of a file whose text format isn’t a well-formed MIME type', async () => {
+        const built = textFile({ encodingFormat: 'text/plain (UTF-8)' });
+
+        const { document, textPath } = await entityOf(built, `${ROOT}/data.txt`, { heldFiles: new Map([['data.txt', 1]]) });
+
+        expect([document.encodingFormat, textPath]).toEqual([[], 'data.txt']);
+      });
+
+      it('keeps PRONOM links in the metadata', async () => {
+        const entity = await fileIn(textFile({ encodingFormat: ['text/csv', { '@id': PRONOM_CSV }] }, pronomLinks));
+
+        expect(virtualRoot(entity)).toMatchObject({ encodingFormat: ['text/csv', { '@id': PRONOM_CSV }] });
+      });
+    });
+
     it('takes the first point it finds among the entity’s places', async () => {
       const built = textFile({ spatialCoverage: ['Somewhere', { '@id': '#nowhere' }, { '@id': '#latlng' }] }, [
         thing('#nowhere', 'Place', undefined, { geo: [5, 'no point here', { '@id': '#empty' }] }),

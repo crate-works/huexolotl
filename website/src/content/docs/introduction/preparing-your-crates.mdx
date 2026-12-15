@@ -15,6 +15,7 @@ which describes the things in it. RO-Crate calls each of those things an entity.
   [declares its LDaC profile](#declare-the-ldac-profile).
 - The crate has [two licences](#set-the-licences): one for its metadata and one for its content.
 - A crate that belongs to a collection in another crate [says so](#say-which-collection-it-belongs-to).
+- Every file [has a MIME type](#give-each-file-a-mime-type).
 - Properties from the PCDM and LDaC vocabularies [keep their prefix](#keep-the-prefixes), such as `pcdm:memberOf`.
 
 ## Give the crate an id
@@ -76,6 +77,11 @@ When a collection is spread over several crates, each crate's root entity must n
 Describe each collection, object and file in one crate only, as a second crate that describes it fails to index. People,
 organisations and software can be in as many crates as you like. A copy of a collection above the crate does no harm:
 huexolotl leaves it out and uses the one in the collection's own crate.
+
+## Give each file a MIME type
+
+Put a MIME type, such as `audio/wav`, in each file's `encodingFormat`. People can narrow a search by it. You can link to
+the format's PRONOM entry as well, which stays in the metadata but isn't used for searching.
 
 ## Keep the prefixes
 

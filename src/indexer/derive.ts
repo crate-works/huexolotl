@@ -221,6 +221,14 @@ function location(entity: Entity) {
 
 const isText = (entity: Entity) => entity.encodingFormat?.some((format: unknown) => typeof format === 'string' && format.startsWith('text/'));
 
+/** `type/subtype` with any parameters, but not a PRONOM identifier such as `fmt/141` */
+const MIME_TYPE = /^(?!(x-)?fmt\/)[a-z0-9][\w!#$&^.+-]*\/[a-z0-9][\w!#$&^.+-]*\s*(;.*)?$/i;
+
+/** Leaves out links, as PRONOM's are */
+const mimeTypesOf = (entity: Entity): string[] => [
+  ...new Set(((entity.encodingFormat ?? []) as unknown[]).filter((v): v is string => typeof v === 'string' && MIME_TYPE.test(v))),
+];
+
 /** A URI reference relative to the crate root as a decoded path, dropping any query or fragment */
 function crateRelativePath(ref: string) {
   const path = new URL(ref, 'file:///').pathname.slice(1);
@@ -517,10 +525,10 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     const point = location(entity);
     const language = labelled(crateId, entity, 'inLanguage');
     const communicationMode = labelled(crateId, entity, 'ldac:communicationMode');
-    const mediaType = labels(entity, 'encodingFormat');
+    const mimeTypes = mimeTypesOf(entity);
     if (!UNPLACED.has(type)) {
       // Oni shows the languages, and filters the Communication Mode facet on the modes
-      const values = { language: language.map(({ label }) => label), communicationMode: communicationMode.map(({ value }) => value), mediaType };
+      const values = { language: language.map(({ label }) => label), communicationMode: communicationMode.map(({ value }) => value), mediaType: mimeTypes };
       placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values });
     }
     const cratePath = (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
@@ -547,7 +555,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         file: {
           id,
           filename: (cratePath ?? id).split('/').pop() as string,
-          mediaType: entity.encodingFormat?.find((v: unknown) => typeof v === 'string') || 'application/octet-stream',
+          mediaType: mimeTypes[0] ?? 'application/octet-stream',
           size: heldSize ?? statedSize(entity.contentSize?.[0]),
           ...(path && { path }),
         },
@@ -562,7 +570,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         communicationMode,
         linguisticGenre: labelled(crateId, entity, 'ldac:linguisticGenre'),
         annotationType: labelled(crateId, entity, 'ldac:annotationType'),
-        encodingFormat: mediaType,
+        encodingFormat: mimeTypes,
         ...(rootValue && { rootCollection: rootValue }),
         ...(subCollection && { subCollection }),
         ...(memberOf && { memberOf }),
