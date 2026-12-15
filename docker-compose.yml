@@ -37,9 +37,10 @@ services:
       retries: 20
 
   oni:
-    image: ghcr.io/crate-works/oni:5
+    image: ghcr.io/crate-works/oni:6
     environment:
       - ONI_API_ENDPOINT=http://localhost:8080/api
+      - ONI_DOWNLOADER_URL=http://downloader.localhost:7000/ # Oni rejects plain localhost here
     volumes:
       - ./docker/oni/configuration.json:/configuration.json:ro
     ports:
@@ -55,7 +56,7 @@ services:
       - OIDC_ISSUER=http://localhost:8080
       - OIDC_CLIENT_ID=downloader
       - OIDC_CLIENT_SECRET=downloader
-      - OIDC_REDIRECT_URI=http://localhost:7000/api/auth/callback
+      - OIDC_REDIRECT_URI=http://downloader.localhost:7000/api/auth/callback
       - SESSION_SECRET=downloader-development-session-secret
       - S3_BUCKET=downloads
       - EMAIL_FROM=downloads@example.org

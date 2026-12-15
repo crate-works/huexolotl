@@ -103,10 +103,12 @@ pnpm generate-keys >> .env
 ```
 
 To try the [Downloader](https://huexolotl.crate-works.org/configure/downloader/) against `pnpm dev`, run
-`docker compose --profile downloader up -d` and open `http://localhost:7000`.
+`docker compose --profile downloader up -d` and open
+`http://downloader.localhost:7000`.
 versitygw holds the zips, as in production, and
 [Mailpit](https://mailpit.axllent.org/) catches the emails, at
-`http://localhost:8025`.
+`http://localhost:8025`. Oni's Downloads links only work while this profile is
+running.
 
 ## Scripts
 
@@ -182,8 +184,8 @@ the worker in `compose.yaml` from `main` to the branch's tag, and follow the
 Migrations the branch adds stay applied after you switch back to `main`; if the
 branch changes them before merging, restore the database from the backup.
 
-OpenSearch's, the Downloader's and versitygw's image versions are set in both
-`docker-compose.yml` and `deploy/compose.yaml`; change each in both.
+OpenSearch's, Oni's, the Downloader's and versitygw's image versions are set in
+both `docker-compose.yml` and `deploy/compose.yaml`; change each in both.
 
 ## Working on Oni
 
