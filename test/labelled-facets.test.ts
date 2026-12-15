@@ -6,6 +6,7 @@ const FIRST = 'arcp://name,labelled-first';
 const SECOND = 'arcp://name,labelled-second';
 const KAURNA = 'https://glottolog.org/resource/languoid/id/kaur1267';
 const SPOKEN = 'https://w3id.org/ldac/terms#SpokenLanguage';
+const TRANSCRIPT = 'https://w3id.org/ldac/terms#Transcript';
 const NESTED = 'arcp://name,labelled-nested';
 const OWN_LICENCE = 'https://example.org/licences/own';
 const DEFAULT_LICENCE = 'https://example.org/licences/default';
@@ -38,7 +39,12 @@ const testbed = ocflTestbedWith(
     { entity: { '@id': SPOKEN, '@type': 'DefinedTerm', name: 'Spoken Language' } },
   ]),
   crate(collection(SECOND, { hasMember: [`${SECOND}/english`], licence: OWN_LICENCE }), [
-    object(`${SECOND}/english`, { name: 'A letter', memberOf: SECOND, inLanguage: { '@id': '#english' } }),
+    object(`${SECOND}/english`, {
+      name: 'A letter',
+      memberOf: SECOND,
+      inLanguage: { '@id': '#english' },
+      'ldac:annotationType': { '@id': TRANSCRIPT },
+    }),
     language('#english', 'English'),
     licence(OWN_LICENCE, { name: 'Own Licence' }),
   ]),
@@ -65,6 +71,10 @@ describe('labelled facets', () => {
   it("label an absolute IRI value with the entity's name", () => {
     expect(facet('inLanguage')).toContainEqual({ name: KAURNA, label: 'Kaurna', count: 1 });
     expect(facet('communicationMode')).toEqual([{ name: SPOKEN, label: 'Spoken Language', count: 1 }]);
+  });
+
+  it('label a vocabulary term no crate names with the fragment of its IRI', () => {
+    expect(facet('annotationType')).toEqual([{ name: TRANSCRIPT, label: 'Transcript', count: 1 }]);
   });
 
   it("give a crate-local entity its name as the value, with no label, so two crates' `#english` are one value", () => {

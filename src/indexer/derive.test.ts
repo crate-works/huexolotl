@@ -563,7 +563,7 @@ describe('derivation', () => {
         object(`${ROOT}/bare`, { communicationMode: { '@id': SPOKEN } }),
       ]);
 
-      expect((await entityOf(built, `${ROOT}/prefixed`)).document.communicationMode).toEqual([unlabelled(SPOKEN)]);
+      expect((await entityOf(built, `${ROOT}/prefixed`)).document.communicationMode).toEqual([{ value: SPOKEN, label: 'SpokenLanguage' }]);
       expect((await entityOf(built, `${ROOT}/bare`)).document.communicationMode).toEqual([]);
     });
 
@@ -866,7 +866,7 @@ describe('derivation', () => {
         entityType: 'http://schema.org/MediaObject',
         recordType: 'File',
         inLanguage: [unlabelled('English')],
-        communicationMode: [unlabelled(SPOKEN)],
+        communicationMode: [{ value: SPOKEN, label: 'SpokenLanguage' }],
         linguisticGenre: [unlabelled('Narrative')],
         annotationType: [unlabelled('Transcription')],
         encodingFormat: ['text/plain'],
@@ -913,6 +913,42 @@ describe('derivation', () => {
       const { document } = await fileIn(textFile({ inLanguage: [{ '@id': '#lang' }, { '@id': '#lang1' }] }, [thing('#lang1', 'Language')]));
 
       expect(document.inLanguage).toEqual([unlabelled('English'), { value: `${ROOT}/#lang1`, label: '#lang1' }]);
+    });
+
+    describe.each([
+      ['communicationMode', 'ldac:communicationMode'],
+      ['linguisticGenre', 'ldac:linguisticGenre'],
+      ['annotationType', 'ldac:annotationType'],
+    ] as const)('a %s term', (field, property) => {
+      const TERM = 'https://example.org/terms#Gälpu';
+      const labelOfTerm = async (id: string, name?: string) =>
+        (await fileIn(textFile({ [property]: { '@id': id } }, [thing(id, 'DefinedTerm', undefined, name ? { name } : {})]))).document[field];
+
+      it('is labelled with the fragment of its IRI when the crate doesn’t name it', async () => {
+        expect((await fileIn(textFile({ [property]: { '@id': TERM } }))).document[field]).toEqual([{ value: TERM, label: 'Gälpu' }]);
+        expect(await labelOfTerm(TERM)).toEqual([{ value: TERM, label: 'Gälpu' }]);
+      });
+
+      it('is labelled with its name when it has one', async () => {
+        expect(await labelOfTerm(TERM, 'A name')).toEqual([{ value: TERM, label: 'A name' }]);
+      });
+
+      it.each(['https://example.org/terms/4.0', 'https://example.org/terms#'])('is labelled with its id when that is %s, with no fragment', async (id) => {
+        expect(await labelOfTerm(id)).toEqual([unlabelled(id)]);
+      });
+
+      it('is labelled with its crate-local id when it is crate-local and nameless', async () => {
+        expect(await labelOfTerm('#term')).toEqual([{ value: `${ROOT}/#term`, label: '#term' }]);
+      });
+    });
+
+    it('labels a nameless language, licence or collection with its id, even one with a fragment', async () => {
+      const id = 'https://example.org/page#section';
+      const built = crate(collection(ROOT, { memberOf: id, licence: id }), [object(`${ROOT}/object`, { memberOf: ROOT, inLanguage: { '@id': id } })]);
+
+      const { document } = await entityOf(built, `${ROOT}/object`, { parentCrates: [above(id)] });
+
+      expect(document).toMatchObject({ inLanguage: [unlabelled(id)], license: unlabelled(id), rootCollection: unlabelled(id) });
     });
 
     it('cuts a label short, and leaves out a value, longer than the search index holds', async () => {

@@ -13,6 +13,7 @@ Crates also define entities only locally, under a crate-local id such as `#engli
 These six facets are labelled fields, indexed when the entity is:
 
 - A linked entity whose `@id` is an absolute IRI is its `@id` as the value and its `name` as the label. A Collection's name comes from the top collection's own crate.
+- A Communication Mode, Linguistic Genre or Annotation Type with no name in the crate is labelled with the fragment of its IRI: `https://w3id.org/ldac/terms#SpokenLanguage` is "SpokenLanguage". These are vocabulary terms, whose fragment is readable; an unnamed language, licence or collection is labelled with its id, as is a term whose IRI has no fragment.
 - A named crate-local entity (`#…` or another relative id) is its name as the value and the label. Two crates' `#english` named "English" are one "English" value.
 - A nameless crate-local entity is its id resolved under the crate root's id as the value (`arcp://name,crate/#lang1`), labelled with its crate-local id (`#lang1`). Two crates' nameless `#lang1` are two values.
 - A plain string is itself as the value and the label.
