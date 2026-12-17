@@ -122,6 +122,7 @@ running.
 | `pnpm ocfl:init`                                         | Create an empty OCFL repository                                                            |
 | `pnpm crates:import --mode sync\|add [--no-index] [dir]` | Import crates (default `test-data`) and index them                                         |
 | `pnpm index [--force]`                                   | Index every crate that has changed, or with `--force` every crate                          |
+| `pnpm search:delete-index`                               | Delete the configured OpenSearch index; run `pnpm index --force` to rebuild it             |
 | `pnpm worker`                                            | Run index jobs as they are asked for                                                       |
 | `pnpm generate-keys`                                     | Print new `OIDC_SIGNING_KEYS` and `OIDC_COOKIE_KEYS` for `.env`                            |
 | `pnpm db:migrate`                                        | Create and apply a migration after a schema change                                         |
