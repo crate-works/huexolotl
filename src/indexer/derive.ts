@@ -85,6 +85,7 @@ const PROFILES: Record<string, string> = {
   Person: 'https://w3id.org/ldac/profile#Person',
   Organization: 'https://w3id.org/ldac/profile#Organization',
   SoftwareApplication: 'https://w3id.org/ldac/profile#SoftwareApplication',
+  'pcdmw:FileSet': 'http://pcdm.org/works#FileSet',
 };
 
 /** Types of shared entities, whose root collection is always null */
@@ -294,11 +295,12 @@ function asArrays(entity: Entity): RawEntity {
 }
 
 const STUB_KEYS = ['@id', '@type', 'name', 'description'];
+const FILE_STUB_KEYS = [...STUB_KEYS, 'filename', 'encodingFormat', 'thumbnail'];
 
 /** A linked record as a virtual crate holds it: enough to show it, and the id to fetch the rest by */
 function stub(entity: Entity) {
   const json = asArrays(entity);
-  const keys = isFile(entity) ? [...STUB_KEYS, 'filename'] : STUB_KEYS;
+  const keys = isFile(entity) ? FILE_STUB_KEYS : STUB_KEYS;
   return Object.fromEntries(keys.filter((key) => key in json).map((key) => [key, json[key]])) as RawEntity;
 }
 
@@ -421,6 +423,7 @@ function virtualCrate(source: Source, entity: Entity, id: string, hidden: boolea
 /** Every entity row, file row and search document a crate gives, by the derivation rules */
 export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   const crateId = crate.rootId;
+  const prefix = `${crateId}/`;
   if (!isAbsoluteIri(crateId)) {
     throw new Error(`The crate's root id, ${crateId}, isn't an absolute IRI`);
   }
@@ -454,7 +457,6 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   const parentIds = facts.parentCrates.map(({ id }) => id);
   const aboveCrate = new Map(parentIds.map((id, i) => [id, parentIds[i + 1]]));
   const parentOf = (id: string) => (byId.has(id) ? (parentsOf.get(id) as string[])[0] : aboveCrate.get(id));
-
   const contentLicense = (id: string) => {
     const seen = new Set<string>();
     for (let at: string | undefined = id; at !== undefined && byId.has(at) && !seen.has(at); at = parentOf(at)) {
@@ -502,7 +504,6 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   };
   const source = sourceOf(crate, crateLicense);
   const entities: DerivedEntity[] = [];
-  const prefix = `${crateId}/`;
   const placed: Placed[] = [];
   let notHeld = 0;
   for (const [id, entity] of byId) {
