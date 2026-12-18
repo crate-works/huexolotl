@@ -27,3 +27,11 @@ A migration that creates or changes arocapi's models (`prisma/arocapi`, symlinke
 ## Upgrading arocapi
 
 After any arocapi upgrade, recheck the links to arocapi's docs in the README and `website/` (arocapi.crate-works.org is unversioned): each page and anchor should still exist and still say what the linking text relies on.
+
+## Deploying
+
+CI publishes `ghcr.io/crate-works/huexolotl:main` on each push to main. Production runs
+`deploy/compose.yaml` on `prod.ldaca.edu.au` in `/opt/app/huexolotl`, with a
+`compose.override.yaml` for LDaCA's logo: deploy with the upgrade steps in
+`website/src/content/docs/operate/upgrades-and-backups.mdx`. Check the running version with
+`docker compose exec api node -v` and the image's `org.opencontainers.image.revision` label.
