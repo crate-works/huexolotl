@@ -34,6 +34,7 @@
     "ocfl:init": "node --env-file-if-exists=.env scripts/ocfl-init.ts",
     "crates:import": "node --env-file-if-exists=.env scripts/crates-import.ts",
     "index": "node --env-file-if-exists=.env scripts/index.ts",
+    "search:delete-index": "node --env-file-if-exists=.env scripts/delete-search-index.ts",
     "worker": "node --env-file-if-exists=.env src/worker.ts",
     "bootstrap": "pnpm db:deploy && pnpm crates:import --mode sync",
     "db:migrate": "prisma migrate dev",
