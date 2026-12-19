@@ -1107,6 +1107,20 @@ describe('derivation', () => {
         '@type': ['File'],
         name: ['Annotations'],
         filename: ['a.eaf'],
+        encodingFormat: ['application/xml'],
+      });
+    });
+
+    it('holds a linked file’s thumbnail and encoding format for preview selection', async () => {
+      const built = crate(collection(ROOT), [
+        object(`${ROOT}/object`, { hasPart: ['a.jpg'] }),
+        fileDescribedButNotHeld('a.jpg', { encodingFormat: 'image/jpeg', thumbnail: { '@id': 'thumb.png' } }),
+        fileDescribedButNotHeld('thumb.png', { encodingFormat: 'image/png' }),
+      ]);
+
+      expect((await linked(built, `${ROOT}/object`))[`${ROOT}/a.jpg`]).toMatchObject({
+        encodingFormat: ['image/jpeg'],
+        thumbnail: [{ '@id': `${ROOT}/thumb.png` }],
       });
     });
 
