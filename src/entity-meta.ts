@@ -8,5 +8,4 @@ export const accessControlOf = (meta: unknown): AccessControl | undefined => {
   return ACCESS_CONTROLS.find((accessControl) => accessControl === value);
 };
 
-export const previewIdOf = (meta: unknown): string | undefined =>
-  typeof (meta as Partial<EntityMeta> | null)?.previewId === 'string' ? (meta as EntityMeta).previewId : undefined;
+export const previewIdOf = (meta: unknown): string | undefined => (meta as Partial<EntityMeta> | null)?.previewId;

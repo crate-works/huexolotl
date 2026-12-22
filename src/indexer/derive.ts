@@ -233,6 +233,10 @@ const mimeTypesOf = (entity: Entity): string[] => [
   ...new Set(((entity.encodingFormat ?? []) as unknown[]).filter((v): v is string => typeof v === 'string' && MIME_TYPE.test(v))),
 ];
 
+const PREVIEW_FORMATS: ReadonlySet<string> = new Set(previewConfig.encodingFormat);
+
+const previewFormatOf = (mimeType: string) => mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+
 /** A URI reference relative to the crate root as a decoded path, dropping any query or fragment */
 function crateRelativePath(ref: string) {
   const path = new URL(ref, 'file:///').pathname.slice(1);
@@ -245,6 +249,9 @@ function crateRelativePath(ref: string) {
     return path;
   }
 }
+
+/** The repository path for an indexed entity under this crate root */
+const cratePathOf = (id: string, prefix: string) => (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
 
 /** The leading integer of a schema.org contentSize, which is text such as "14384 bytes", or 0 */
 function statedSize(contentSize: unknown) {
@@ -295,12 +302,11 @@ function asArrays(entity: Entity): RawEntity {
 }
 
 const STUB_KEYS = ['@id', '@type', 'name', 'description'];
-const FILE_STUB_KEYS = [...STUB_KEYS, 'filename'];
 
 /** A linked record as a virtual crate holds it: enough to show it, and the id to fetch the rest by */
 function stub(entity: Entity) {
   const json = asArrays(entity);
-  const keys = isFile(entity) ? FILE_STUB_KEYS : STUB_KEYS;
+  const keys = isFile(entity) ? [...STUB_KEYS, 'filename'] : STUB_KEYS;
   return Object.fromEntries(keys.filter((key) => key in json).map((key) => [key, json[key]])) as RawEntity;
 }
 
@@ -317,12 +323,11 @@ const previewTypeOf = (type: string): keyof typeof previewConfig.entityTypes | u
 };
 
 /** An image preview that is indexed and held by the repository */
-function previewIdOf(crate: ROCrate, facts: DeriveFacts, entity: Entity, type: string): string | undefined {
+function previewIdOf(crate: ROCrate, facts: DeriveFacts, prefix: string, entity: Entity, type: string): string | undefined {
   const rule = previewTypeOf(type);
   if (!rule) {
     return;
   }
-  const allowedFormats: ReadonlySet<string> = new Set(previewConfig.encodingFormat);
   const candidates: Entity[] = [];
   for (const field of previewConfig.entityTypes[rule]) {
     if (field === '@id') {
@@ -344,11 +349,11 @@ function previewIdOf(crate: ROCrate, facts: DeriveFacts, entity: Entity, type: s
       continue;
     }
     const id = entityId(crate.rootId, candidate['@id']);
-    const cratePath = id.startsWith(`${crate.rootId}/`) ? crateRelativePath(id.slice(crate.rootId.length + 1)) : undefined;
+    const cratePath = cratePathOf(id, prefix);
     if (!cratePath || !facts.heldFiles.has(cratePath)) {
       continue;
     }
-    if (mimeTypesOf(candidate).some((mimeType) => allowedFormats.has(mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? ''))) {
+    if (mimeTypesOf(candidate).some((mimeType) => PREVIEW_FORMATS.has(previewFormatOf(mimeType)))) {
       return id;
     }
   }
@@ -470,7 +475,6 @@ function virtualCrate(source: Source, entity: Entity, id: string, hidden: boolea
 /** Every entity row, file row and search document a crate gives, by the derivation rules */
 export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   const crateId = crate.rootId;
-  const prefix = `${crateId}/`;
   if (!isAbsoluteIri(crateId)) {
     throw new Error(`The crate's root id, ${crateId}, isn't an absolute IRI`);
   }
@@ -504,6 +508,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   const parentIds = facts.parentCrates.map(({ id }) => id);
   const aboveCrate = new Map(parentIds.map((id, i) => [id, parentIds[i + 1]]));
   const parentOf = (id: string) => (byId.has(id) ? (parentsOf.get(id) as string[])[0] : aboveCrate.get(id));
+
   const contentLicense = (id: string) => {
     const seen = new Set<string>();
     for (let at: string | undefined = id; at !== undefined && byId.has(at) && !seen.has(at); at = parentOf(at)) {
@@ -551,6 +556,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
   };
   const source = sourceOf(crate, crateLicense);
   const entities: DerivedEntity[] = [];
+  const prefix = `${crateId}/`;
   const placed: Placed[] = [];
   let notHeld = 0;
   for (const [id, entity] of byId) {
@@ -582,14 +588,14 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
       const values = { language: language.map(({ label }) => label), communicationMode: communicationMode.map(({ value }) => value), mediaType: mimeTypes };
       placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values });
     }
-    const cratePath = (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
+    const cratePath = cratePathOf(id, prefix);
     const heldSize = cratePath === undefined ? undefined : facts.heldFiles.get(cratePath);
     const path = heldSize === undefined ? undefined : cratePath;
     const unheldFile = type === 'File' && path === undefined;
     if (unheldFile) {
       notHeld++;
     }
-    const previewId = previewIdOf(crate, facts, entity, type);
+    const previewId = previewIdOf(crate, facts, prefix, entity, type);
     entities.push({
       row: {
         id,
