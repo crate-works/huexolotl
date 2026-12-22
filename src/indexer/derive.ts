@@ -2,6 +2,7 @@ import type { GeoPoint, LabelledValue } from 'arocapi';
 import { type Entity, type RawEntity, ROCrate, Utils } from 'ro-crate';
 import type { AccessControl } from '../access/access-control.ts';
 import type { EntityMeta } from '../entity-meta.ts';
+import { previewConfig } from '../preview-config.ts';
 import { entityId, isAbsoluteIri } from '../repository/entity-id.ts';
 import type { Document } from '../search-backend.ts';
 
@@ -85,7 +86,6 @@ const PROFILES: Record<string, string> = {
   Person: 'https://w3id.org/ldac/profile#Person',
   Organization: 'https://w3id.org/ldac/profile#Organization',
   SoftwareApplication: 'https://w3id.org/ldac/profile#SoftwareApplication',
-  'pcdmw:FileSet': 'http://pcdm.org/works#FileSet',
 };
 
 /** Types of shared entities, whose root collection is always null */
@@ -295,7 +295,7 @@ function asArrays(entity: Entity): RawEntity {
 }
 
 const STUB_KEYS = ['@id', '@type', 'name', 'description'];
-const FILE_STUB_KEYS = [...STUB_KEYS, 'filename', 'encodingFormat', 'thumbnail'];
+const FILE_STUB_KEYS = [...STUB_KEYS, 'filename'];
 
 /** A linked record as a virtual crate holds it: enough to show it, and the id to fetch the rest by */
 function stub(entity: Entity) {
@@ -306,6 +306,53 @@ function stub(entity: Entity) {
 
 /** The id a JSON-LD value links to, if it is a reference */
 const linkId = (value: unknown) => (value as { '@id'?: unknown } | null | undefined)?.['@id'];
+
+const previewTypeOf = (type: string): keyof typeof previewConfig.entityTypes | undefined => {
+  if (type === 'Person') {
+    return 'person';
+  }
+  if (type === 'File') {
+    return 'file';
+  }
+};
+
+/** An image preview that is indexed and held by the repository */
+function previewIdOf(crate: ROCrate, facts: DeriveFacts, entity: Entity, type: string): string | undefined {
+  const rule = previewTypeOf(type);
+  if (!rule) {
+    return;
+  }
+  const allowedFormats: ReadonlySet<string> = new Set(previewConfig.encodingFormat);
+  const candidates: Entity[] = [];
+  for (const field of previewConfig.entityTypes[rule]) {
+    if (field === '@id') {
+      candidates.push(entity);
+      continue;
+    }
+    for (const value of ((entity[field] ?? []) as unknown[]).flat()) {
+      const id = typeof value === 'string' ? value : linkId(value);
+      if (typeof id === 'string') {
+        const linked = crate.getEntity(id);
+        if (linked) {
+          candidates.push(linked);
+        }
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    if (recordType(candidate) !== 'File') {
+      continue;
+    }
+    const id = entityId(crate.rootId, candidate['@id']);
+    const cratePath = id.startsWith(`${crate.rootId}/`) ? crateRelativePath(id.slice(crate.rootId.length + 1)) : undefined;
+    if (!cratePath || !facts.heldFiles.has(cratePath)) {
+      continue;
+    }
+    if (mimeTypesOf(candidate).some((mimeType) => allowedFormats.has(mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? ''))) {
+      return id;
+    }
+  }
+}
 
 /** `value` linking to the indexed id of what it links to */
 const indexedLink = (crateId: string, value: unknown) => {
@@ -542,6 +589,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
     if (unheldFile) {
       notHeld++;
     }
+    const previewId = previewIdOf(crate, facts, entity, type);
     entities.push({
       row: {
         id,
@@ -552,7 +600,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         rootCollection,
         metadataLicenseId: metadataLicense,
         contentLicenseId,
-        meta: { rocrate: virtualCrate(source, entity, id, unheldFile), accessControl },
+        meta: { rocrate: virtualCrate(source, entity, id, unheldFile), accessControl, ...(previewId && { previewId }) },
       },
       shared: UNPLACED.has(type),
       ...(type === 'File' && {

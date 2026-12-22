@@ -1107,21 +1107,19 @@ describe('derivation', () => {
         '@type': ['File'],
         name: ['Annotations'],
         filename: ['a.eaf'],
-        encodingFormat: ['application/xml'],
       });
     });
 
-    it('holds a linked file’s thumbnail and encoding format for preview selection', async () => {
+    it('skips a missing thumbnail and selects a held photo', async () => {
       const built = crate(collection(ROOT), [
-        object(`${ROOT}/object`, { hasPart: ['a.jpg'] }),
-        fileDescribedButNotHeld('a.jpg', { encodingFormat: 'image/jpeg', thumbnail: { '@id': 'thumb.png' } }),
-        fileDescribedButNotHeld('thumb.png', { encodingFormat: 'image/png' }),
+        person('#alice', { hasPart: ['missing.jpg', 'portrait.jpg'] }),
+        fileDescribedButNotHeld('missing.jpg', { encodingFormat: 'image/jpeg' }),
+        fileDescribedButNotHeld('portrait.jpg', { encodingFormat: 'image/jpeg' }),
       ]);
 
-      expect((await linked(built, `${ROOT}/object`))[`${ROOT}/a.jpg`]).toMatchObject({
-        encodingFormat: ['image/jpeg'],
-        thumbnail: [{ '@id': `${ROOT}/thumb.png` }],
-      });
+      const alice = await entityOf(built, `${ROOT}/#alice`, { heldFiles: new Map([['portrait.jpg', 100]]) });
+
+      expect(alice.row.meta.previewId).toBe(`${ROOT}/portrait.jpg`);
     });
 
     it('holds a linked language with its code, and a licence with its name and description', async () => {

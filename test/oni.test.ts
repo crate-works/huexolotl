@@ -1,6 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { previewIdOf } from '../src/entity-meta.ts';
-import { previewConfig } from '../src/preview-config.ts';
 import { buildTestApp, ocflStorage } from './app.ts';
 
 const BUNDLED = 'arcp://name,bundled';
@@ -44,35 +42,6 @@ afterAll(async () => {
 });
 
 describe('Oni entity fields', () => {
-  it('uses the preview rules in the test config', () => {
-    const meta = {
-      rocrate: {
-        '@graph': [
-          { '@id': `${BUNDLED}/person`, hasPart: [{ '@id': `${BUNDLED}/image.jpg` }] },
-          { '@id': `${BUNDLED}/image.jpg`, encodingFormat: ['image/jpeg'] },
-        ],
-      },
-    };
-
-    expect(previewIdOf(meta, `${BUNDLED}/person`, 'http://schema.org/Person', previewConfig)).toBe(`${BUNDLED}/image.jpg`);
-  });
-
-  it('resolves string thumbnail references and ignores a missing crate root', () => {
-    const id = `${BUNDLED}/media/document.pdf`;
-    const thumbnailId = `${BUNDLED}/media/document.png`;
-    const meta = {
-      rocrate: {
-        '@graph': [
-          { '@id': id, thumbnail: thumbnailId, encodingFormat: ['application/pdf'] },
-          { '@id': thumbnailId, encodingFormat: ['image/png'] },
-        ],
-      },
-    };
-
-    expect(previewIdOf(meta, id, 'http://schema.org/MediaObject')).toBe(thumbnailId);
-    expect(previewIdOf(meta, `${BUNDLED}/missing`, 'http://schema.org/Person')).toBeUndefined();
-  });
-
   it('count what is below each entity, across crates, as before aggregates were precomputed', async () => {
     const ids = (await started.prisma.entity.findMany({ select: { id: true } })).map(({ id }) => id);
 
@@ -109,6 +78,7 @@ describe('Oni entity fields', () => {
         metadataLicenseId: '',
         contentLicenseId: '',
         meta: {
+          previewId: imageId,
           rocrate: {
             '@graph': [
               { '@id': id, '@type': ['Person', 'Dataset'], hasPart: [{ '@id': videoId }, { '@id': imageId }] },
@@ -123,7 +93,7 @@ describe('Oni entity fields', () => {
     try {
       expect(await entity(id)).toMatchObject({
         entityType: 'http://schema.org/Person',
-        preview: `${started.config.prefix}/file/${encodeURIComponent(imageId)}`,
+        previewImage: `${started.config.prefix}/file/${encodeURIComponent(imageId)}`,
       });
     } finally {
       await started.prisma.entity.delete({ where: { id } });
@@ -142,6 +112,7 @@ describe('Oni entity fields', () => {
         metadataLicenseId: '',
         contentLicenseId: '',
         meta: {
+          previewId: thumbnailId,
           rocrate: {
             '@graph': [
               { '@id': id, '@type': ['File', 'Dataset'], encodingFormat: ['application/pdf'], thumbnail: [{ '@id': thumbnailId }] },
@@ -153,7 +124,7 @@ describe('Oni entity fields', () => {
     });
 
     try {
-      expect(await entity(id)).toMatchObject({ preview: `${started.config.prefix}/file/${encodeURIComponent(thumbnailId)}` });
+      expect(await entity(id)).toMatchObject({ previewImage: `${started.config.prefix}/file/${encodeURIComponent(thumbnailId)}` });
     } finally {
       await started.prisma.entity.delete({ where: { id } });
     }
@@ -170,7 +141,7 @@ describe('Oni entity fields', () => {
       entityType: 'http://schema.org/MediaObject',
       metadataLicenseId: '',
       contentLicenseId: '',
-      meta: { rocrate: { '@graph': [{ '@id': imageId, '@type': ['File', 'Dataset'], encodingFormat: ['image/png'] }] } },
+      meta: { previewId: imageId, rocrate: { '@graph': [{ '@id': imageId, '@type': ['File', 'Dataset'], encodingFormat: ['image/png'] }] } },
     };
     const withoutPreview = (id: string, encodingFormat: string) => ({
       id,
@@ -184,9 +155,9 @@ describe('Oni entity fields', () => {
     await started.prisma.entity.createMany({ data: [image, withoutPreview(videoId, 'video/mp4'), withoutPreview(pdfId, 'application/pdf')] });
 
     try {
-      expect(await entity(imageId)).toMatchObject({ preview: `${started.config.prefix}/file/${encodeURIComponent(imageId)}` });
-      expect(await entity(videoId)).not.toHaveProperty('preview');
-      expect(await entity(pdfId)).not.toHaveProperty('preview');
+      expect(await entity(imageId)).toMatchObject({ previewImage: `${started.config.prefix}/file/${encodeURIComponent(imageId)}` });
+      expect(await entity(videoId)).not.toHaveProperty('previewImage');
+      expect(await entity(pdfId)).not.toHaveProperty('previewImage');
     } finally {
       await started.prisma.entity.deleteMany({ where: { id: { in: [imageId, videoId, pdfId] } } });
     }

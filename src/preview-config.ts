@@ -3,5 +3,5 @@ export const previewConfig = {
     person: ['hasPart'],
     file: ['thumbnail', '@id'],
   },
-  encodingFormat: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'],
+  encodingFormat: ['image/jpeg', 'image/png', 'image/webp'],
 } as const;

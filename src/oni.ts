@@ -10,7 +10,7 @@ type Counts = { collections: number; objects: number; subCollections: number; fi
 /** Oni's aggregates of an entity: what is below it, and the values at or below it */
 type Aggregates = { counts: Counts; language: string[]; communicationMode: string[]; mediaType: string[] };
 
-type OniEntity = AuthorisedEntity & Aggregates & { accessControl?: AccessControl; preview?: string };
+type OniEntity = AuthorisedEntity & Aggregates & { accessControl?: AccessControl; previewImage?: string };
 
 const none = (): Aggregates => ({ counts: { collections: 0, objects: 0, subCollections: 0, files: 0 }, language: [], communicationMode: [], mediaType: [] });
 
@@ -69,8 +69,8 @@ export const oniEntityTransformer =
   (db: Pick<PrismaClient, '$queryRaw'>): EntityTransformer<AuthorisedEntity, OniEntity> =>
   async (entity, { request }, { meta }) => {
     const accessControl = accessControlOf(meta);
-    const previewId = previewIdOf(meta, entity.id, entity.entityType);
+    const previewId = previewIdOf(meta);
     const aggregates = await aggregatesFor(db, request, entity.id);
-    const preview = previewId && `${config.prefix}/file/${encodeURIComponent(previewId)}`;
-    return { ...entity, ...(accessControl && { accessControl }), ...(preview && { preview }), ...aggregates };
+    const previewImage = previewId && `${config.prefix}/file/${encodeURIComponent(previewId)}`;
+    return { ...entity, ...(accessControl && { accessControl }), ...(previewImage && { previewImage }), ...aggregates };
   };
