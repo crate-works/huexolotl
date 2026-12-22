@@ -1,20 +1,32 @@
 import { PassThrough } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { confirm } from '@inquirer/prompts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { confirmDestructiveAction } from './confirmation.ts';
 
+vi.mock('@inquirer/prompts', () => ({
+  confirm: vi.fn(),
+}));
+
 describe('confirmDestructiveAction', () => {
-  it('only confirms when the user types yes', async () => {
+  beforeEach(() => {
+    vi.mocked(confirm).mockReset();
+  });
+
+  it('uses the Inquirer confirm prompt', async () => {
     const input = Object.assign(new PassThrough(), { isTTY: true });
     const output = new PassThrough();
-    const confirmed = confirmDestructiveAction('Delete index? ', input, output);
-    input.write('yes\n');
-    await expect(confirmed).resolves.toBe(true);
+    vi.mocked(confirm).mockResolvedValue(true);
 
-    const noInput = Object.assign(new PassThrough(), { isTTY: true });
-    const noOutput = new PassThrough();
-    const notConfirmed = confirmDestructiveAction('Delete index? ', noInput, noOutput);
-    noInput.write('no\n');
-    await expect(notConfirmed).resolves.toBe(false);
+    const confirmed = confirmDestructiveAction('Delete index?', input, output);
+
+    await expect(confirmed).resolves.toBe(true);
+    expect(confirm).toHaveBeenCalledWith(
+      {
+        message: 'Delete index?',
+        default: false,
+      },
+      { input, output },
+    );
   });
 
   it('does not confirm without an interactive terminal', async () => {
