@@ -1,7 +1,8 @@
 import type { AuthorisedEntity, EntityTransformer } from 'arocapi';
 import type { FastifyRequest } from 'fastify';
 import type { AccessControl } from './access/access-control.ts';
-import { accessControlOf } from './entity-meta.ts';
+import { config } from './configuration.ts';
+import { accessControlOf, previewIdOf } from './entity-meta.ts';
 import type { PrismaClient } from './generated/prisma/client.ts';
 
 type Counts = { collections: number; objects: number; subCollections: number; files: number };
@@ -9,7 +10,7 @@ type Counts = { collections: number; objects: number; subCollections: number; fi
 /** Oni's aggregates of an entity: what is below it, and the values at or below it */
 type Aggregates = { counts: Counts; language: string[]; communicationMode: string[]; mediaType: string[] };
 
-type OniEntity = AuthorisedEntity & Aggregates & { accessControl?: AccessControl };
+type OniEntity = AuthorisedEntity & Aggregates & { accessControl?: AccessControl; previewImage?: string };
 
 const none = (): Aggregates => ({ counts: { collections: 0, objects: 0, subCollections: 0, files: 0 }, language: [], communicationMode: [], mediaType: [] });
 
@@ -68,5 +69,8 @@ export const oniEntityTransformer =
   (db: Pick<PrismaClient, '$queryRaw'>): EntityTransformer<AuthorisedEntity, OniEntity> =>
   async (entity, { request }, { meta }) => {
     const accessControl = accessControlOf(meta);
-    return { ...entity, ...(accessControl && { accessControl }), ...(await aggregatesFor(db, request, entity.id)) };
+    const previewId = previewIdOf(meta);
+    const aggregates = await aggregatesFor(db, request, entity.id);
+    const previewImage = previewId && `${config.prefix}/file/${encodeURIComponent(previewId)}`;
+    return { ...entity, ...(accessControl && { accessControl }), ...(previewImage && { previewImage }), ...aggregates };
   };

@@ -1110,6 +1110,26 @@ describe('derivation', () => {
       });
     });
 
+    it('skips malformed, missing, unheld, and non-File images and selects a held photo', async () => {
+      const built = crate(collection(ROOT), [
+        person('#alice', {
+          hasPart: [42, { '@id': 'absent.jpg' }, 'missing.jpg', 'not-file.jpg', 'portrait.jpg'],
+        }),
+        fileDescribedButNotHeld('missing.jpg', { encodingFormat: 'image/jpeg' }),
+        thing('not-file.jpg', 'Dataset', undefined, { encodingFormat: 'image/jpeg' }),
+        fileDescribedButNotHeld('portrait.jpg', { encodingFormat: 'image/jpeg' }),
+      ]);
+
+      const alice = await entityOf(built, `${ROOT}/#alice`, {
+        heldFiles: new Map([
+          ['not-file.jpg', 100],
+          ['portrait.jpg', 100],
+        ]),
+      });
+
+      expect(alice.row.meta.previewId).toBe(`${ROOT}/portrait.jpg`);
+    });
+
     it('holds a linked language with its code, and a licence with its name and description', async () => {
       const built = crate(collection(ROOT), [
         object(`${ROOT}/object`, { inLanguage: { '@id': '#eng' }, licence: RESTRICTED }),

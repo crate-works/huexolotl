@@ -2,6 +2,7 @@ import type { GeoPoint, LabelledValue } from 'arocapi';
 import { type Entity, type RawEntity, ROCrate, Utils } from 'ro-crate';
 import type { AccessControl } from '../access/access-control.ts';
 import type { EntityMeta } from '../entity-meta.ts';
+import { previewConfig } from '../preview-config.ts';
 import { entityId, isAbsoluteIri } from '../repository/entity-id.ts';
 import type { Document } from '../search-backend.ts';
 
@@ -232,6 +233,10 @@ const mimeTypesOf = (entity: Entity): string[] => [
   ...new Set(((entity.encodingFormat ?? []) as unknown[]).filter((v): v is string => typeof v === 'string' && MIME_TYPE.test(v))),
 ];
 
+const PREVIEW_FORMATS: ReadonlySet<string> = new Set(previewConfig.encodingFormat);
+
+const previewFormatOf = (mimeType: string) => mimeType.replace(/;.*/, '').trim().toLowerCase();
+
 /** A URI reference relative to the crate root as a decoded path, dropping any query or fragment */
 function crateRelativePath(ref: string) {
   const path = new URL(ref, 'file:///').pathname.slice(1);
@@ -244,6 +249,9 @@ function crateRelativePath(ref: string) {
     return path;
   }
 }
+
+/** The repository path for an indexed entity under this crate root */
+const cratePathOf = (id: string, prefix: string) => (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
 
 /** The leading integer of a schema.org contentSize, which is text such as "14384 bytes", or 0 */
 function statedSize(contentSize: unknown) {
@@ -304,6 +312,52 @@ function stub(entity: Entity) {
 
 /** The id a JSON-LD value links to, if it is a reference */
 const linkId = (value: unknown) => (value as { '@id'?: unknown } | null | undefined)?.['@id'];
+
+const previewTypeOf = (type: string): keyof typeof previewConfig.entityTypes | undefined => {
+  if (type === 'Person') {
+    return 'person';
+  }
+  if (type === 'File') {
+    return 'file';
+  }
+};
+
+/** An image preview that is indexed and held by the repository */
+function previewIdOf(crate: ROCrate, facts: DeriveFacts, prefix: string, entity: Entity, type: string): string | undefined {
+  const rule = previewTypeOf(type);
+  if (!rule) {
+    return;
+  }
+  const candidates: Entity[] = [];
+  for (const field of previewConfig.entityTypes[rule]) {
+    if (field === '@id') {
+      candidates.push(entity);
+      continue;
+    }
+    for (const value of ((entity[field] ?? []) as unknown[]).flat()) {
+      const id = typeof value === 'string' ? value : linkId(value);
+      if (typeof id === 'string') {
+        const linked = crate.getEntity(id);
+        if (linked) {
+          candidates.push(linked);
+        }
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    if (recordType(candidate) !== 'File') {
+      continue;
+    }
+    const id = entityId(crate.rootId, candidate['@id']);
+    const cratePath = cratePathOf(id, prefix);
+    if (!cratePath || !facts.heldFiles.has(cratePath)) {
+      continue;
+    }
+    if (mimeTypesOf(candidate).some((mimeType) => PREVIEW_FORMATS.has(previewFormatOf(mimeType)))) {
+      return id;
+    }
+  }
+}
 
 /** `value` linking to the indexed id of what it links to */
 const indexedLink = (crateId: string, value: unknown) => {
@@ -534,13 +588,14 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
       const values = { language: language.map(({ label }) => label), communicationMode: communicationMode.map(({ value }) => value), mediaType: mimeTypes };
       placed.push({ id, counted: COUNTED[type] as Counted, memberOf, values });
     }
-    const cratePath = (id.startsWith(prefix) && crateRelativePath(id.slice(prefix.length))) || undefined;
+    const cratePath = cratePathOf(id, prefix);
     const heldSize = cratePath === undefined ? undefined : facts.heldFiles.get(cratePath);
     const path = heldSize === undefined ? undefined : cratePath;
     const unheldFile = type === 'File' && path === undefined;
     if (unheldFile) {
       notHeld++;
     }
+    const previewId = previewIdOf(crate, facts, prefix, entity, type);
     entities.push({
       row: {
         id,
@@ -551,7 +606,7 @@ export function derive(crate: ROCrate, facts: DeriveFacts): Derivation {
         rootCollection,
         metadataLicenseId: metadataLicense,
         contentLicenseId,
-        meta: { rocrate: virtualCrate(source, entity, id, unheldFile), accessControl },
+        meta: { rocrate: virtualCrate(source, entity, id, unheldFile), accessControl, ...(previewId && { previewId }) },
       },
       shared: UNPLACED.has(type),
       ...(type === 'File' && {

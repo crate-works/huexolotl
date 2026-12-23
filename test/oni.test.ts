@@ -65,6 +65,104 @@ describe('Oni entity fields', () => {
     expect((await entity(`${CONTENT_RESTRICTED}/main`)).accessControl).toBe('AuthorizationByApplication');
   });
 
+  it('use the first image in a Person’s hasPart as its preview', async () => {
+    const id = `${BUNDLED}/person`;
+    const imageId = `${BUNDLED}/media/portrait.jpg`;
+    const videoId = `${BUNDLED}/media/talk.mp4`;
+    await started.prisma.entity.create({
+      data: {
+        id,
+        name: 'Alice',
+        description: '',
+        entityType: 'http://schema.org/Person',
+        metadataLicenseId: '',
+        contentLicenseId: '',
+        meta: {
+          previewId: imageId,
+          rocrate: {
+            '@graph': [
+              { '@id': id, '@type': ['Person', 'Dataset'], hasPart: [{ '@id': videoId }, { '@id': imageId }] },
+              { '@id': videoId, '@type': ['File'], encodingFormat: ['video/mp4'] },
+              { '@id': imageId, '@type': ['File'], encodingFormat: ['image/jpeg'] },
+            ],
+          },
+        },
+      },
+    });
+
+    try {
+      expect(await entity(id)).toMatchObject({
+        entityType: 'http://schema.org/Person',
+        previewImage: `${started.config.prefix}/file/${encodeURIComponent(imageId)}`,
+      });
+    } finally {
+      await started.prisma.entity.delete({ where: { id } });
+    }
+  });
+
+  it('prefer a MediaObject thumbnail and otherwise use the file itself only when it is an image', async () => {
+    const id = `${BUNDLED}/media/document.pdf`;
+    const thumbnailId = `${BUNDLED}/media/document-thumbnail.png`;
+    await started.prisma.entity.create({
+      data: {
+        id,
+        name: 'Document',
+        description: '',
+        entityType: 'http://schema.org/MediaObject',
+        metadataLicenseId: '',
+        contentLicenseId: '',
+        meta: {
+          previewId: thumbnailId,
+          rocrate: {
+            '@graph': [
+              { '@id': id, '@type': ['File', 'Dataset'], encodingFormat: ['application/pdf'], thumbnail: [{ '@id': thumbnailId }] },
+              { '@id': thumbnailId, '@type': ['File'], encodingFormat: ['image/png'] },
+            ],
+          },
+        },
+      },
+    });
+
+    try {
+      expect(await entity(id)).toMatchObject({ previewImage: `${started.config.prefix}/file/${encodeURIComponent(thumbnailId)}` });
+    } finally {
+      await started.prisma.entity.delete({ where: { id } });
+    }
+  });
+
+  it('fall back to an image MediaObject itself and omit previews for video and PDF files', async () => {
+    const imageId = `${BUNDLED}/media/image.png`;
+    const videoId = `${BUNDLED}/media/video.mp4`;
+    const pdfId = `${BUNDLED}/media/document.pdf`;
+    const image = {
+      id: imageId,
+      name: 'Image',
+      description: '',
+      entityType: 'http://schema.org/MediaObject',
+      metadataLicenseId: '',
+      contentLicenseId: '',
+      meta: { previewId: imageId, rocrate: { '@graph': [{ '@id': imageId, '@type': ['File', 'Dataset'], encodingFormat: ['image/png'] }] } },
+    };
+    const withoutPreview = (id: string, encodingFormat: string) => ({
+      id,
+      name: id,
+      description: '',
+      entityType: 'http://schema.org/MediaObject',
+      metadataLicenseId: '',
+      contentLicenseId: '',
+      meta: { rocrate: { '@graph': [{ '@id': id, '@type': ['File', 'Dataset'], encodingFormat: [encodingFormat] }] } },
+    });
+    await started.prisma.entity.createMany({ data: [image, withoutPreview(videoId, 'video/mp4'), withoutPreview(pdfId, 'application/pdf')] });
+
+    try {
+      expect(await entity(imageId)).toMatchObject({ previewImage: `${started.config.prefix}/file/${encodeURIComponent(imageId)}` });
+      expect(await entity(videoId)).not.toHaveProperty('previewImage');
+      expect(await entity(pdfId)).not.toHaveProperty('previewImage');
+    } finally {
+      await started.prisma.entity.deleteMany({ where: { id: { in: [imageId, videoId, pdfId] } } });
+    }
+  });
+
   it('leave out accessControl for an entity indexed without one', async () => {
     const id = `${BUNDLED}/unindexed`;
     await started.prisma.entity.create({
