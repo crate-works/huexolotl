@@ -1110,14 +1110,22 @@ describe('derivation', () => {
       });
     });
 
-    it('skips a missing thumbnail and selects a held photo', async () => {
+    it('skips malformed, missing, unheld, and non-File images and selects a held photo', async () => {
       const built = crate(collection(ROOT), [
-        person('#alice', { hasPart: ['missing.jpg', 'portrait.jpg'] }),
+        person('#alice', {
+          hasPart: [42, { '@id': 'absent.jpg' }, 'missing.jpg', 'not-file.jpg', 'portrait.jpg'],
+        }),
         fileDescribedButNotHeld('missing.jpg', { encodingFormat: 'image/jpeg' }),
+        thing('not-file.jpg', 'Dataset', undefined, { encodingFormat: 'image/jpeg' }),
         fileDescribedButNotHeld('portrait.jpg', { encodingFormat: 'image/jpeg' }),
       ]);
 
-      const alice = await entityOf(built, `${ROOT}/#alice`, { heldFiles: new Map([['portrait.jpg', 100]]) });
+      const alice = await entityOf(built, `${ROOT}/#alice`, {
+        heldFiles: new Map([
+          ['not-file.jpg', 100],
+          ['portrait.jpg', 100],
+        ]),
+      });
 
       expect(alice.row.meta.previewId).toBe(`${ROOT}/portrait.jpg`);
     });

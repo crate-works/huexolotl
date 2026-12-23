@@ -235,7 +235,7 @@ const mimeTypesOf = (entity: Entity): string[] => [
 
 const PREVIEW_FORMATS: ReadonlySet<string> = new Set(previewConfig.encodingFormat);
 
-const previewFormatOf = (mimeType: string) => mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+const previewFormatOf = (mimeType: string) => mimeType.replace(/;.*/, '').trim().toLowerCase();
 
 /** A URI reference relative to the crate root as a decoded path, dropping any query or fragment */
 function crateRelativePath(ref: string) {
